@@ -191,7 +191,7 @@ type command struct {
 	// span from swapping in a fresh c.startDone through launching the process
 	// and closing it — so at most one is ever in flight at a time. Held by
 	// startCommand, attemptRestart, restartInPlace, restartCommandInPlace,
-	// restartCommandWithNewConfig and takeOverUnmanaged (relaunch itself does
+	// restartCommandWithNewConfig, takeOverUnmanaged and stopCommand (relaunch itself does
 	// not acquire it: some of those callers need it to also cover work that
 	// surrounds their relaunch call). Without it, two concurrent episodes
 	// (e.g. the automatic crash-restart loop racing a manual or

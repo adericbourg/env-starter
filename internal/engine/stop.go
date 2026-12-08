@@ -101,7 +101,16 @@ func (e *Engine) releaseCommand(envName, name string) {
 // teardown script to run in and no process of ours to kill, so it goes
 // straight to CmdStopped.
 func (e *Engine) stopCommand(c *command) {
+	// Wait out any in-flight start/restart episode (e.g. a config reload that
+	// is swapping c.cfg and relaunching), then re-cancel: that episode resets
+	// userStopped/quit, so the stop requested by our caller would be lost.
+	c.restartMu.Lock()
+	defer c.restartMu.Unlock()
 	e.mu.Lock()
+	c.userStopped = true
+	if c.quit != nil {
+		c.quitOnce.Do(func() { close(c.quit) })
+	}
 	unmanaged := c.unmanaged
 	e.mu.Unlock()
 	if unmanaged {
