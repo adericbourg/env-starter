@@ -339,6 +339,9 @@ func (e *Engine) restartCommandInPlace(c *command) {
 	// actually finished its post-relaunch bookkeeping, so this still waits its turn.
 	c.restartMu.Lock()
 	defer c.restartMu.Unlock()
+	if e.stopIfShuttingDown(c) {
+		return
+	}
 
 	// Reset cancellation and retry state for a fresh supervise cycle. Safe
 	// because every quitOnce.Do and this reset happen under e.mu, and the
@@ -362,10 +365,26 @@ func (e *Engine) restartCommandInPlace(c *command) {
 	e.recomputeEnvsFor(c.cfg.Name)
 }
 
+// stopIfShuttingDown reports whether Shutdown has started, in which case a
+// restart episode (holding c.restartMu) must return without relaunching:
+// Shutdown's stopCommand has already stopped c, or will once restartMu is
+// released. The state is published as stopped in case that stop ran before
+// the episode set CmdRestarting.
+func (e *Engine) stopIfShuttingDown(c *command) bool {
+	e.mu.Lock()
+	shuttingDown := e.shuttingDown
+	e.mu.Unlock()
+	if shuttingDown {
+		e.setCmdState(c.cfg.Name, CmdStopped, nil)
+	}
+	return shuttingDown
+}
+
 // Shutdown stops every currently-running command gracefully, respecting ctx as
 // an overall deadline. All holders are cleared.
 func (e *Engine) Shutdown(ctx context.Context) {
 	e.mu.Lock()
+	e.shuttingDown = true
 	cmds := make([]*command, 0, len(e.commands))
 	for _, c := range e.commands {
 		cmds = append(cmds, c)

@@ -250,6 +250,10 @@ type Engine struct {
 	mu       sync.Mutex
 	commands map[string]*command
 	envState map[string]EnvState
+	// shuttingDown is set (under mu) once Shutdown starts and never cleared:
+	// a config-reload restart still in flight must not relaunch a process
+	// after Shutdown has stopped it.
+	shuttingDown bool
 
 	// applyMu serialises applyReloadPlan executions against each other (not
 	// against the config swap in ApplyConfig, which always completes

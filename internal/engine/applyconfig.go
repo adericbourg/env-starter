@@ -363,8 +363,9 @@ func (e *Engine) reloadRestartWaveMember(name string, changedSet map[string]stru
 	e.mu.Lock()
 	c, ok := e.commands[name]
 	newCfg := e.cmdOf[name]
+	shuttingDown := e.shuttingDown
 	e.mu.Unlock()
-	if !ok || len(c.holders) == 0 {
+	if shuttingDown || !ok || len(c.holders) == 0 {
 		return
 	}
 	if _, changed := changedSet[name]; changed {
@@ -455,6 +456,9 @@ func (e *Engine) restartCommandWithNewConfig(c *command, newCfg config.Command) 
 	// cycle for this command (see command.restartMu).
 	c.restartMu.Lock()
 	defer c.restartMu.Unlock()
+	if e.stopIfShuttingDown(c) {
+		return
+	}
 
 	// Swap in the new definition and a fresh start barrier. Everything from
 	// here on (fetchSource, setup, launch, readiness) reads the new cfg.
